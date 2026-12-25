@@ -1,0 +1,1120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0f10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Brain">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{ICON_PNG}}">
+<title>Brain</title>
+<style>
+/*
+  Plate glass. Glass is only for layers that float over notes: rail, dock, bars, sheets.
+  Notes themselves sit bare on the ink. One accent, the green edge of real plate glass.
+  Type 11 13 15 17 22 34. Space 4 8 12 16 24 40 64. Warm tone is reserved for unresolved links.
+*/
+:root {
+  color-scheme: dark;
+  --ink: #0a0f10;
+  --text: #e8eeec;
+  --body: #d0dad7;
+  --muted: #9daba7;
+  --edge: #86dcc4;
+  --on-edge: #06221b;
+  --warm: #f0b683;
+  --bad: #ff9d90;
+  --line: rgba(190, 220, 212, .11);
+  --lift: rgba(190, 220, 212, .065);
+  --field: rgba(4, 8, 9, .45);
+  --glass: rgba(27, 38, 39, .56);
+  --glass-solid: #18211f;
+  --rail: 272px;
+  --st: env(safe-area-inset-top, 0px);
+  --sb: env(safe-area-inset-bottom, 0px);
+  --gutter: 20px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+* { box-sizing: border-box; }
+html { background: var(--ink); -webkit-text-size-adjust: 100%; scrollbar-color: #33413f transparent; }
+body {
+  margin: 0; min-height: 100dvh; color: var(--text);
+  font: 400 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", Roboto, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+}
+/* A single soft light behind the glass, so the panels have something to pick up. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60rem 44rem at -8% -12%, rgba(84, 134, 126, .30), transparent 68%),
+    radial-gradient(52rem 40rem at 108% 112%, rgba(60, 84, 104, .26), transparent 70%),
+    var(--ink);
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul { list-style: none; }
+[hidden] { display: none !important; }
+svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--edge); outline-offset: 2px; }
+h1:focus, main:focus { outline: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Glass: frosted fill, lit top-left rim, green-tinted far edge. */
+.glass {
+  background: linear-gradient(170deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .012) 60%), var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(165%); backdrop-filter: blur(22px) saturate(165%);
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .22);
+}
+.glass::before {
+  content: ""; position: absolute; inset: 0; padding: 1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(140deg, rgba(255, 255, 255, .36), rgba(255, 255, 255, .09) 28%, rgba(255, 255, 255, .05) 62%, rgba(134, 220, 196, .34));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass { background: var(--glass-solid); } }
+@media (prefers-reduced-transparency: reduce) { .glass { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* Controls */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  border-radius: 14px; background: var(--lift); font-weight: 550; white-space: nowrap;
+  transition: transform .15s var(--ease), opacity .15s;
+}
+.btn svg { width: 18px; height: 18px; }
+.btn.primary { background: var(--edge); color: var(--on-edge); font-weight: 620; }
+.btn.danger { color: var(--bad); }
+.btn.bare { background: none; color: var(--muted); padding: 0 12px; }
+.btn:active, .dock a:active, .find:active { transform: scale(.96); }
+.btn:disabled { opacity: .42; cursor: default; transform: none; }
+.icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--muted); flex: none; }
+.field {
+  width: 100%; min-height: 48px; padding: 11px 16px; border-radius: 14px; font-size: 16px;
+  background: var(--field); border: 1px solid var(--line); outline-offset: 0;
+}
+.field::placeholder, .composer textarea::placeholder { color: #8b9a96; opacity: 1; }
+select.field { appearance: none; background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239daba7' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 16px center; padding-right: 40px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 14px; background: var(--field); }
+.seg button { min-height: 38px; min-width: 64px; padding: 0 14px; border-radius: 11px; color: var(--muted); font-weight: 550; position: relative; }
+.seg button::after { content: ""; position: absolute; inset: -4px 0; }
+.seg button[aria-pressed=true] { background: rgba(190, 220, 212, .15); color: var(--text); }
+
+/* Frame */
+main { padding: calc(28px + var(--st)) var(--gutter) calc(124px + var(--sb)); min-width: 0; overflow-wrap: anywhere; }
+.view { max-width: 720px; margin: 0 auto; }
+.enter { animation: enter .22s var(--ease); }
+@keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+.statusbar { position: fixed; inset: 0 0 auto; height: calc(var(--st) + 12px); z-index: 19; pointer-events: none; background: linear-gradient(rgba(10, 15, 16, .92) 40%, transparent); opacity: 0; transition: opacity .2s; }
+.scrolled .statusbar { opacity: 1; }
+.rail { display: none; }
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.head h1, .doc h1.title { font-size: 34px; line-height: 1.12; font-weight: 640; letter-spacing: -.024em; }
+.head p { margin-top: 4px; color: var(--muted); font-size: 15px; }
+.label { font-size: 13px; line-height: 1.4; font-weight: 600; color: var(--muted); margin: 0 0 8px; }
+
+/* Phone dock */
+.dockwrap {
+  position: fixed; inset: auto 0 0; z-index: 40; display: flex; gap: 8px; pointer-events: none;
+  padding: 28px max(14px, env(safe-area-inset-right)) max(14px, calc(var(--sb) - 6px)) max(14px, env(safe-area-inset-left));
+  background: linear-gradient(transparent, rgba(10, 15, 16, .82) 72%);
+}
+.dock, .find, .bar, .composer { --glass: rgba(22, 32, 33, .84); }
+.dock, .find { position: relative; pointer-events: auto; border-radius: 30px; height: 60px; }
+.dock { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); padding: 5px; }
+.dock a { position: relative; display: grid; place-content: center; justify-items: center; gap: 2px; font-size: 11px; line-height: 1.2; letter-spacing: -.03em; font-weight: 550; color: var(--muted); border-radius: 25px; transition: transform .15s var(--ease); }
+.dock a[aria-current], .find[aria-current] { color: var(--edge); }
+.dock i { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 6); border-radius: 25px; background: rgba(190, 220, 212, .13); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .28s var(--ease), opacity .15s; }
+@media (max-width: 400px) { .dock a { font-size: 10px; } }
+.dock a { position: relative; display: grid; place-content: center; justify-items: center; gap: 2px; font-size: 10.5px; line-height: 1.2; font-weight: 550; color: var(--muted); border-radius: 25px; transition: transform .15s var(--ease); }
+.dock a[aria-current], .find[aria-current] { color: var(--edge); }
+.dock i { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 6); border-radius: 25px; background: rgba(190, 220, 212, .13); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .28s var(--ease), opacity .15s; }
+.dock i.off { opacity: 0; }
+.find { width: 56px; display: grid; place-items: center; color: var(--text); transition: transform .15s var(--ease); }
+@media (max-width: 440px) {
+  .dockwrap { gap: 6px; padding-inline: max(10px, env(safe-area-inset-left)); }
+  .find { width: 50px; }
+}
+
+/* Rows */
+.rows > li + li { border-top: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: baseline; min-height: 60px; padding: 10px 0; align-content: center; }
+.row b { font-weight: 560; font-size: 16px; line-height: 1.35; }
+.row span { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.row .snip { grid-column: 1 / -1; font-size: 14px; color: var(--body); margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+mark { background: rgba(134, 220, 196, .2); color: inherit; border-radius: 3px; padding: 0 1px; }
+.letter { font-size: 13px; font-weight: 600; color: var(--muted); padding: 24px 0 4px; }
+.tools { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+.tools .field { flex: 1 1 220px; }
+
+/* Tree */
+.tree summary, .tree a { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--muted); border-radius: 10px; }
+.tree summary { list-style: none; cursor: pointer; color: var(--body); font-weight: 530; }
+.tree summary::-webkit-details-marker { display: none; }
+.tree summary svg { width: 14px; height: 14px; color: var(--muted); transition: transform .16s var(--ease); }
+.tree details[open] > summary svg { transform: rotate(90deg); }
+.tree summary small { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--muted); padding-right: 8px; }
+.tree details > div { margin-left: 6px; padding-left: 15px; border-left: 1px solid var(--line); }
+.tree a { padding-left: 1px; line-height: 1.3; padding-block: 6px; }
+.tree > a { padding-left: 22px; }
+.tree a[aria-current] { color: var(--edge); font-weight: 560; }
+
+/* Today */
+.composer { position: sticky; top: calc(10px + var(--st)); z-index: 20; display: flex; align-items: flex-end; gap: 8px; border-radius: 22px; padding: 7px; margin: 0 -6px 32px; }
+.composer textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 40dvh; padding: 10px 4px 10px 14px; border: 0; background: none; resize: none; font-size: 17px; line-height: 24px; outline: none; field-sizing: content; }
+.composer:focus-within { outline: 2px solid var(--edge); outline-offset: 1px; }
+.composer .btn { border-radius: 16px; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.day { display: grid; justify-items: center; align-content: center; min-height: 56px; border-radius: 14px; color: #83918d; font-size: 11px; line-height: 1.3; }
+.day b { font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
+a.day { color: var(--text); background: var(--lift); }
+a.day b { font-weight: 620; }
+a.day.now { color: var(--edge); }
+.aside { margin-top: 40px; }
+.aside > section + section { margin-top: 28px; }
+.textlink { display: inline-flex; min-width: 44px; align-items: center; gap: 6px; min-height: 44px; color: var(--edge); font-weight: 550; }
+.textlink svg { width: 16px; height: 16px; }
+
+/* Note */
+.bar { position: sticky; top: calc(10px + var(--st)); z-index: 20; display: flex; align-items: center; gap: 4px; border-radius: 20px; padding: 5px; margin: -8px -6px 28px; }
+.crumb { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.doc h1.title { margin-bottom: 6px; }
+.facts { display: flex; flex-wrap: wrap; column-gap: 20px; align-items: center; color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+.facts .textlink { color: var(--body); font-size: 13px; }
+.props { display: grid; grid-template-columns: minmax(84px, auto) minmax(0, 1fr); gap: 7px 20px; padding: 14px 0; margin-bottom: 24px; border-block: 1px solid var(--line); font-size: 14px; }
+.props dt { color: var(--muted); }
+.editor { display: block; width: 100%; min-height: max(320px, calc(100dvh - 290px)); padding: 0; border: 0; background: none; resize: none; outline: none; caret-color: var(--edge); color: var(--body); font: 16px/1.65 ui-monospace, SFMono-Regular, Menlo, "DejaVu Sans Mono", monospace; field-sizing: content; }
+.linklist a, .linklist button { display: flex; align-items: center; min-height: 44px; padding: 4px 0; text-align: left; line-height: 1.35; color: var(--body); }
+.linklist .missing { width: 100%; }
+.none { color: var(--muted); font-size: 14px; }
+.tagset { display: flex; flex-wrap: wrap; column-gap: 16px; }
+.tagset button { min-height: 44px; min-width: 44px; text-align: left; color: var(--edge); }
+.tagset.pick { gap: 4px; margin: 0 -10px 20px; }
+.tagset.pick button { padding: 0 10px; border-radius: 12px; color: var(--muted); }
+.tagset.pick button[aria-pressed=true] { background: var(--edge); color: var(--on-edge); font-weight: 600; }
+.tagset.pick button { white-space: nowrap; flex: none; }
+@media (max-width: 759px) { .tagset.pick:not(.all) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: calc(var(--gutter) * -1); padding-right: 40px; -webkit-mask: linear-gradient(90deg, #000 82%, transparent); mask: linear-gradient(90deg, #000 82%, transparent); } }
+.tagset small { font-size: 13px; opacity: .8; margin-left: 3px; }
+
+/* Rendered Markdown */
+.md { font-size: 17px; line-height: 1.62; color: var(--body); }
+.md > :first-child { margin-top: 0; }
+.md :is(p, ul, ol, blockquote, pre, .table, .callout, figure) { margin: 0 0 16px; }
+.md :is(h1, h2, h3, h4, h5, h6) { color: var(--text); line-height: 1.25; font-weight: 620; letter-spacing: -.012em; margin: 36px 0 10px; scroll-margin-top: calc(90px + var(--st)); }
+.md h1 { font-size: 27px; letter-spacing: -.02em; } .md h2 { font-size: 22px; } .md h3 { font-size: 18px; } .md :is(h4, h5, h6) { font-size: 16px; }
+.md :is(ul, ol) { padding-left: 24px; } .md ul { list-style: disc; } .md li { margin: 5px 0; } .md li :is(ul, ol) { margin: 5px 0; } .md li::marker { color: #7f8f8a; }
+.md li.task { list-style: none; position: relative; }
+.md li.task > .box { position: absolute; left: -25px; top: .33em; width: 17px; height: 17px; border-radius: 5px; border: 1.5px solid #7f8f8a; }
+.md li.task > .box.on { background: var(--edge); border-color: var(--edge); }
+.md li.task > .box.on::after { content: ""; position: absolute; left: 4.5px; top: 1px; width: 4px; height: 8px; border: solid var(--on-edge); border-width: 0 2px 2px 0; transform: rotate(42deg); }
+.md li.done { color: var(--muted); }
+.md :is(a, .wiki) { color: var(--edge); text-decoration: underline; text-decoration-color: rgba(134, 220, 196, .32); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.missing { display: inline; color: var(--warm) !important; text-align: left; text-decoration: underline dashed 1px rgba(240, 182, 131, .75) !important; text-underline-offset: 4px !important; }
+.missing.dead { cursor: help; }
+.md .hash { color: var(--edge); font-size: .94em; }
+.md .blockref { text-decoration: none; background: rgba(134, 220, 196, .1); border-left: 2px solid var(--edge); padding: 2px 5px 2px 8px; border-radius: 0 5px 5px 0; color: var(--text); }
+.md blockquote { padding-left: 18px; border-left: 2px solid rgba(190, 220, 212, .28); color: var(--text); }
+.md .callout { padding: 14px 18px 1px; border-radius: 14px; background: var(--lift); } .md .callout > b { display: block; margin-bottom: 6px; color: var(--text); font-weight: 620; }
+.md code { font: .87em/1.5 ui-monospace, SFMono-Regular, Menlo, "DejaVu Sans Mono", monospace; background: var(--lift); border-radius: 5px; padding: .12em .35em; }
+.md pre { padding: 14px 16px; border-radius: 14px; background: var(--field); overflow-x: auto; overflow-wrap: normal; } .md pre code { background: none; padding: 0; font-size: 14px; }
+.md hr { border: 0; border-top: 1px solid var(--line); margin: 32px 0; }
+.md img { display: block; max-width: 100%; height: auto; border-radius: 14px; }
+.md .table { overflow-x: auto; overflow-wrap: normal; } .md table { border-collapse: collapse; min-width: 100%; font-size: 15px; line-height: 1.45; }
+.md :is(th, td) { padding: 9px 20px 9px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); min-width: 84px; } .md th { color: var(--muted); font-weight: 600; font-size: 13px; }
+.lit { border-radius: 6px; box-shadow: 0 0 0 6px rgba(134, 220, 196, .1); background: rgba(134, 220, 196, .1); }
+
+/* Changes */
+.change { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 12px 0; }
+.change p { line-height: 1.4; } .change p a { font-weight: 560; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.change .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.change code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.change .btn { margin-right: -12px; color: var(--edge); }
+
+/* States */
+.state { padding: 40px 0; max-width: 420px; }
+.state h2 { font-size: 22px; font-weight: 620; letter-spacing: -.014em; line-height: 1.25; }
+.state p { color: var(--muted); margin: 8px 0 20px; }
+.state .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.state.small { padding: 12px 0 8px; } .state.small h2 { font-size: 17px; } .state.small p { margin-bottom: 8px; }
+.sk { animation: breathe 1.5s ease-in-out infinite alternate; }
+.sk i { display: block; height: 14px; border-radius: 7px; background: rgba(190, 220, 212, .1); margin: 0 0 18px; }
+.sk i.t { height: 32px; width: 46%; border-radius: 10px; margin-bottom: 36px; } .sk i.f { height: 52px; border-radius: 16px; margin-bottom: 36px; }
+@keyframes breathe { to { opacity: .45; } }
+.toast { position: fixed; left: 50%; bottom: calc(92px + var(--sb)); z-index: 60; width: max-content; max-width: calc(100vw - 40px); padding: 12px 18px; border-radius: 18px; transform: translate(-50%, 12px); opacity: 0; visibility: hidden; transition: opacity .18s, transform .22s var(--ease), visibility 0s .2s; }
+.toast.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
+.toast.bad { color: var(--bad); }
+
+/* Sheets */
+dialog { position: fixed; inset: auto 0 0; width: 100%; max-width: 520px; max-height: 88dvh; margin: 0 auto; padding: 24px var(--gutter) calc(20px + var(--sb)); border: 0; border-radius: 28px 28px 0 0; color: inherit; overflow: auto; --glass: rgba(27, 38, 39, .86); }
+dialog[open] { animation: sheet .26s var(--ease); } @keyframes sheet { from { opacity: 0; transform: translateY(32px); } }
+dialog::backdrop { background: rgba(4, 7, 8, .58); }
+dialog h2 { font-size: 22px; font-weight: 620; letter-spacing: -.014em; line-height: 1.25; } dialog > p { color: var(--body); margin-top: 8px; }
+dialog form { display: grid; gap: 16px; margin-top: 20px; } dialog label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); } dialog .field { font-weight: 400; color: var(--text); }
+dialog .hint { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; } dialog output { color: var(--bad); font-size: 14px; } dialog output:empty { display: none; }
+dialog .actions { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 8px; margin-top: 24px; } dialog form .actions { margin-top: 4px; }
+
+/* Tablet and desktop: glass rail with the tree always there */
+@media (min-width: 760px) {
+  :root { --gutter: 40px; }
+  main { margin-left: calc(var(--rail) + 12px); padding-top: calc(48px + var(--st)); padding-bottom: 80px; }
+  .dockwrap { display: none; }
+  .rail { display: flex; flex-direction: column; position: fixed; z-index: 30; left: 12px; top: calc(12px + var(--st)); bottom: 12px; width: var(--rail); border-radius: 24px; padding: 14px 10px 8px; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px 14px; font-weight: 620; letter-spacing: -.01em; } .brand img { width: 28px; height: 28px; border-radius: 8px; }
+  .rail nav a, .rail > a { display: flex; align-items: center; gap: 12px; min-height: 38px; padding: 0 10px; border-radius: 12px; color: var(--muted); font-weight: 530; } .rail nav svg, .rail > a svg { width: 19px; height: 19px; }
+  .rail nav a[aria-current] { background: rgba(190, 220, 212, .13); color: var(--text); } .rail nav a[aria-current] svg { color: var(--edge); }
+  .rail kbd { margin-left: auto; font: inherit; font-size: 13px; color: #83918d; }
+  .rail .tree { flex: 1; overflow: auto; margin: 12px 0 8px; padding: 10px 4px 0 10px; border-top: 1px solid var(--line); font-size: 14px; scrollbar-width: thin; }
+  .rail .tree :is(summary, a) { min-height: 32px; }
+  .toast { left: calc(50% + var(--rail) / 2); bottom: 28px; }
+  dialog { inset: 0; margin: auto; height: fit-content; border-radius: 28px; padding: 28px; }
+  .only-phone { display: none !important; }
+  .bar, .composer { margin-inline: -8px; }
+}
+@media (min-width: 760px) and (pointer: coarse) { .rail nav a, .rail > a, .rail .tree :is(summary, a) { min-height: 44px; } }
+@media (min-width: 1180px) {
+  .view.wide { max-width: 1060px; } .cols { display: grid; grid-template-columns: minmax(0, 720px) 260px; gap: 0 80px; align-items: start; }
+  .cols .aside { margin-top: 0; position: sticky; top: 40px; max-height: calc(100dvh - 60px); overflow: auto; scrollbar-width: thin; padding: 2px; }
+  .aside .linklist :is(a, button) { min-height: 34px; font-size: 14px; } .aside .tagset button { min-height: 34px; font-size: 14px; }
+  .days { gap: 3px; } .day { min-height: 46px; border-radius: 11px; } .day b { font-size: 15px; }
+}
+@media (min-width: 1180px) and (pointer: coarse) { .aside .linklist :is(a, button), .aside .tagset button { min-height: 44px; } }
+@media (hover: hover) {
+  .row:hover b, .tree a:hover, .linklist a:hover, .rail nav a:hover, .rail > a:hover, .btn.bare:hover, .icon-btn:hover, .seg button:hover { color: var(--text); }
+  .row:hover b { text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+  .btn:not(:disabled):hover { opacity: .88; } a.day:hover { background: rgba(190, 220, 212, .13); }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-today" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3.5"/><path d="M4 10h16M8.5 3v3.5M15.5 3v3.5"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><path d="M7 3.5h7l5 5V18a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18V6"/><path d="M14 3.5V8.5h5M9 13h6M9 16.5h4"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-3.8 3.8-5.7 7.5-5.700s6.7 1.9 7.5 5.7"/></symbol>
+  <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="9.5" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="m8.5 7.5 7 1.500M7 9.300l2.2 6.300M16.2 11.300l-4.6 5"/></symbol>
+  <symbol id="i-changes" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.900L4 8.5"/><path d="M4 4v4.500h4.500M12 8v4.300l2.8 1.7"/></symbol>
+  <symbol id="i-meetings" viewBox="0 0 24 24"><path d="M4 10.500v3M8 7.500v9M12 4v16M16 8v8M20 10.500v3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M8 16 18 6M9.5 6H18v8.5"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="M3.5 7A2 2 0 0 1 5.5 5H9l2 2.500h7.500a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM9 13.300h6M12.8 11l2.3 2.3-2.3 2.3"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/></symbol>
+  <symbol id="i-near" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="5.5" r="1.8"/><circle cx="19" cy="7" r="1.8"/><circle cx="14" cy="20" r="1.800"/><path d="m6.400 6.700 3.300 3.200M17.400 8l-2.700 2.300M13.600 18.200l-.8-3.200"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-outliner" viewBox="0 0 24 24"><circle cx="5.5" cy="6.5" r="1.4" fill="currentColor" stroke="none"/><path d="M10 6.5h9.5"/><circle cx="8.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><path d="M12.5 12h7"/><circle cx="8.5" cy="17.5" r="1.4" fill="currentColor" stroke="none"/><path d="M12.5 17.5h7"/></symbol>
+  <symbol id="i-tasks" viewBox="0 0 24 24"><rect x="4" y="4.5" width="16" height="15" rx="3.5"/><path d="m8.5 12.2 2.4 2.4 4.8-5"/></symbol>
+  <symbol id="i-queries" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.5" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-organizer" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h10M4 17.5h7M17 11.5l3 3-3 3M20 14.5h-5"/></symbol>
+</svg>
+<div class="statusbar" aria-hidden="true"></div>
+
+<aside class="rail glass">
+  <div class="brand"><img src="/icon.svg" alt=""><span>Personal Brain</span></div>
+  <nav aria-label="Views">
+    <a href="#/today" data-nav="today"><svg><use href="#i-today"/></svg>Today</a>
+    <a href="#/notes" data-nav="notes"><svg><use href="#i-notes"/></svg>Notes</a>
+    <a href="#/outliner" data-nav="outliner"><svg><use href="#i-outliner"/></svg>Outliner</a>
+    <a href="#/tasks" data-nav="tasks"><svg><use href="#i-tasks"/></svg>Tasks</a>
+    <a href="#/queries" data-nav="queries"><svg><use href="#i-queries"/></svg>Queries</a>
+    <a href="#/people" data-nav="people"><svg><use href="#i-people"/></svg>People</a>
+    <a href="#/graph" data-nav="graph"><svg><use href="#i-graph"/></svg>Graph</a>
+    <a href="#/meetings" data-nav="meetings"><svg><use href="#i-meetings"/></svg>Meetings</a>
+    <a href="#/changes" data-nav="changes"><svg><use href="#i-changes"/></svg>Changes</a>
+    <a href="#/organizer" data-nav="organizer"><svg><use href="#i-organizer"/></svg>Organizer</a>
+    <a href="#/search" data-nav="search"><svg><use href="#i-search"/></svg>Search<kbd></kbd></a>
+  </nav>
+  <div class="tree" id="railTree" role="group" aria-label="Folders"></div>
+  <a href="/sb/" target="_blank" rel="noopener"><svg><use href="#i-out"/></svg>Open SilverBullet</a>
+</aside>
+
+<main id="host" tabindex="-1"></main>
+
+<div class="dockwrap">
+  <nav class="dock glass" aria-label="Views"><i></i>
+    <a href="#/today" data-nav="today"><svg><use href="#i-today"/></svg>Today</a>
+    <a href="#/notes" data-nav="notes"><svg><use href="#i-notes"/></svg>Notes</a>
+    <a href="#/people" data-nav="people"><svg><use href="#i-people"/></svg>People</a>
+    <a href="#/graph" data-nav="graph"><svg><use href="#i-graph"/></svg>Graph</a>
+    <a href="#/changes" data-nav="changes"><svg><use href="#i-changes"/></svg>Changes</a>
+  </nav>
+  <button type="button" class="find glass" id="dockMore" aria-label="Outliner, Tasks, and Queries" aria-haspopup="dialog"><svg><use href="#i-more"/></svg></button>
+  <a class="find glass" href="#/search" data-nav="search" aria-label="Search"><svg><use href="#i-search"/></svg></a>
+</div>
+
+<dialog class="glass" aria-labelledby="dlgTitle"></dialog>
+<div class="toast glass" id="toast" role="status"></div>
+<noscript>Personal Brain needs JavaScript.</noscript>
+
+<script src="/assets/graph3d-ui.js"></script>
+<script src="/assets/organizer-ui.js"></script>
+<script>
+"use strict";
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+/* ---------- helpers ---------- */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const host = $("#host"), dialog = $("dialog");
+const TZ = "America/New_York";
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const enc = encodeURIComponent;
+const encPath = (p) => p.split("/").map(enc).join("/");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const icon = (name) => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const baseName = (p) => p.split("/").pop().replace(/\.md$/i, "");
+const folderOf = (p) => p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "";
+const noteHref = (path, h = "", edit = false) => `#/note/${encPath(path)}${h ? "?h=" + enc(h) : edit ? "?edit=1" : ""}`;
+const el = (html, cls = "view") => { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; return d; };
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+class ApiError extends Error { constructor(message, status) { super(message); this.status = status; } }
+async function api(path, method = "GET", data) {
+  let res;
+  try {
+    res = await fetch("/api/v1/" + path, {
+      method, headers: { "Content-Type": "application/json", "X-Brain-Client": "ui" },
+      body: data === undefined ? undefined : JSON.stringify(data),
+    });
+  } catch { throw new ApiError("offline", 0); }
+  let out = null;
+  try { out = await res.json(); } catch {}
+  if (!res.ok || out === null) throw new ApiError(out?.error || "", res.ok ? 500 : res.status);
+  return out;
+}
+function explain(err) {
+  if (err.status === 0) return ["Can’t reach your notes", "The server didn’t answer. Check that this device is connected to Tailscale, then try again."];
+  if (err.status >= 400 && err.status < 500 && err.message && !/route/i.test(err.message)) return ["That didn’t work", String(err.message).slice(0, 220)];
+  if (!(err instanceof ApiError)) console.error(err);
+  return ["Something broke on the server", "Your notes are safe on disk. Try again in a moment."];
+}
+function toast(msg, bad = false) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.toggle("bad", bad);
+  t.classList.add("on");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove("on"), bad ? 5200 : 2600);
+}
+const fail = (err) => { const [title, text] = explain(err); toast(err.status === 0 ? title + ". Check Tailscale." : title === "That didn’t work" ? text : title, true); };
+addEventListener("unhandledrejection", (e) => { e.preventDefault(); fail(e.reason); });
+
+const emptyState = (title, text, actions = "", small = false) =>
+  `<div class="state${small ? " small" : ""}"><h2>${title}</h2><p>${text}</p>${actions ? `<div class="actions">${actions}</div>` : ""}</div>`;
+const skeleton = (kind) => el(`<div class="sk" aria-hidden="true"><i class="t"></i>${kind === "note" || kind === "graph" ? "" : '<i class="f"></i>'}${[92, 78, 96, 64, 88, 71].map((w) => `<i style="width:${w}%"></i>`).join("")}</div><span class="sr" role="status">Loading</span>`);
+
+const dayFmt = (opts) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, ...opts });
+const utcDay = (iso, opts) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...opts }).format(new Date(iso + "T12:00:00Z"));
+const etDate = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
+function dayName(date) {
+  const today = etDate(new Date()), yesterday = etDate(new Date(Date.now() - 864e5));
+  return date === today ? "Today" : date === yesterday ? "Yesterday" : utcDay(date, { weekday: "long", month: "long", day: "numeric", ...(date.slice(0, 4) !== today.slice(0, 4) && { year: "numeric" }) });
+}
+function ago(iso) {
+  const d = new Date(iso), min = (Date.now() - d) / 6e4;
+  if (!(min >= 0)) return "now";
+  if (min < 1) return "now";
+  if (min < 60) return Math.floor(min) + "m ago";
+  if (min < 1440) return Math.floor(min / 60) + "h ago";
+  if (min < 10080) return Math.floor(min / 1440) + "d ago";
+  return dayFmt({ month: "short", day: "numeric", ...(min > 432000 && { year: "numeric" }) }).format(d);
+}
+
+/* ---------- notes index: one fetch feeds the tree, lists and link resolution ---------- */
+let notes = null;
+const LOG = "changes.md"; // links to every edited note, so it is left out of backlinks and the graph and ranked last
+function loadNotes() {
+  return loadNotes.flight ||= api("notes").then((list) => {
+    notes = list.map((n) => n.title.includes("{{") ? { ...n, title: baseName(n.path) } : n);
+    drawRail(); return notes; }).finally(() => { loadNotes.flight = null; });
+}
+const isDay = (t) => /^\d{4}-\d\d-\d\d$/.test(t);
+const nice = (t) => isDay(t) ? utcDay(t, { weekday: "short", month: "short", day: "numeric", ...(t.slice(0, 4) !== etDate(new Date()).slice(0, 4) && { year: "numeric" }) }) : t;
+const noteTitle = (path) => nice(notes?.find((n) => n.path === path)?.title || baseName(path));
+function findNote(target) {
+  const want = target.trim().replace(/^\.?\//, "").replace(/\.md$/i, "").toLowerCase();
+  return notes?.filter((n) => { const p = n.path.slice(0, -3).toLowerCase(); return p === want || p.endsWith("/" + want); })
+    .sort((a, b) => a.path.split("/").length - b.path.split("/").length || a.path.length - b.path.length)[0]?.path || null;
+}
+
+const openFolders = new Set(store.get("folders") || []);
+function treeHtml(list, active = "") {
+  const root = { dirs: new Map(), files: [] };
+  for (const n of list) {
+    let node = root;
+    const parts = n.path.split("/"); parts.pop();
+    for (const p of parts) { if (!node.dirs.has(p)) node.dirs.set(p, { dirs: new Map(), files: [] }); node = node.dirs.get(p); }
+    node.files.push(n);
+  }
+  const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" }).compare;
+  const count = (n) => n.files.length + [...n.dirs.values()].reduce((s, d) => s + count(d), 0);
+  const draw = (node, at) => [...node.dirs].sort((a, b) => byName(a[0], b[0])).map(([name, child]) => {
+    const path = at + name;
+    return `<details data-folder="${esc(path)}"${openFolders.has(path) || active.startsWith(path + "/") ? " open" : ""}><summary>${icon("chev")}${esc(name)}<small>${count(child)}</small></summary><div>${draw(child, path + "/")}</div></details>`;
+  }).join("") + node.files.sort((a, b) => (at === "journal/" ? -1 : 1) * byName(baseName(a.path), baseName(b.path)))
+    .map((n) => `<a href="${esc(noteHref(n.path))}"${n.path === active ? ' aria-current="page"' : ""}>${esc(/^index$/i.test(baseName(n.path)) ? n.title : nice(baseName(n.path)))}</a>`).join("");
+  return draw(root, "");
+}
+document.addEventListener("toggle", (e) => {
+  const f = e.target.dataset?.folder;
+  if (!f) return;
+  e.target.open ? openFolders.add(f) : openFolders.delete(f);
+  store.set("folders", [...openFolders]);
+}, true);
+function drawRail() {
+  const rail = $("#railTree"), top = rail.scrollTop;
+  rail.innerHTML = notes ? treeHtml(notes, current?.view === "note" ? current.path : "") : "";
+  rail.scrollTop = top;
+}
+
+/* ---------- router ---------- */
+const views = { today: viewToday, notes: viewNotes, people: viewPeople, note: viewNote, graph: viewGraph, search: viewSearch, changes: viewChanges, meetings: viewMeetings, organizer: (r) => window.BrainOrganizer?.renderView ? window.BrainOrganizer.renderView(r) : Promise.resolve({ node: emptyState("Organizer unavailable", "Reload the page to load organizer controls.", '<button class="btn primary" onclick="location.reload()">Reload</button>'), title: "Organizer" }) };
+let current = null, turn = 0, forward = true, editing = null;
+const scrolls = new Map();
+
+function parseHash(hash) {
+  const [path, query = ""] = hash.replace(/^#\/?/, "").split("?");
+  const [view, ...rest] = path.split("/");
+  const q = new URLSearchParams(query);
+  let notePath = "";
+  try { notePath = rest.map(decodeURIComponent).join("/"); } catch {}
+  if (view === "note" && notePath) return { hash, view, path: notePath, h: q.get("h") || "", edit: q.has("edit") };
+  if (view === "meetings") return { hash, view, id: rest[0] || "" };
+  if (view === "outliner") return { hash, view, path: notePath, h: q.get("h") || "" };
+  return { hash, view: view !== "note" && Object.hasOwn(views, view) ? view : "today", q: q.get("q") || "", tag: q.get("tag") || "" };
+}
+function go(hash) {
+  forward = true;
+  if (location.hash === hash) route(); else location.hash = hash;
+}
+document.addEventListener("click", (e) => {
+  const link = e.target.closest('a[href^="#/"]');
+  if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.button) { e.preventDefault(); return go(link.getAttribute("href")); }
+  const tag = e.target.closest("[data-tag]");
+  if (tag) return go("#/search?tag=" + enc(tag.dataset.tag.toLowerCase()));
+  const ghost = e.target.closest("[data-create]");
+  if (ghost) createNote({ name: ghost.dataset.create, folder: current?.path ? folderOf(current.path) : "" });
+});
+addEventListener("scroll", () => { document.body.classList.toggle("scrolled", scrollY > 12); if (current && !route.busy) scrolls.set(current.hash, scrollY); }, { passive: true });
+addEventListener("hashchange", async () => {
+  const next = location.hash;
+  if (editing?.dirty() && (parseHash(next).path !== editing.path || parseHash(next).view !== current.view)) {
+    history.pushState(null, "", current.hash);
+    if (dialog.open) return;
+    const pick = await ask("Leave without saving?", `Your edits to ${esc(noteTitle(editing.path))} haven’t been saved.`,
+      [["stay", "Keep editing", "bare"], ["drop", "Discard", "danger"], ["save", "Save", "primary"]]);
+    if (pick === "drop") editing.discard();
+    else if (pick !== "save" || !(await editing.save(false))) return;
+    return go(next);
+  }
+  if (dialog.open) dialog.close();
+  route();
+});
+addEventListener("beforeunload", (e) => { if (editing?.dirty()) e.preventDefault(); });
+
+function mark(r) {
+  const nav = r.view === "note" ? (r.path.startsWith("people/") ? "people" : r.path.startsWith("journal/") ? "today" : "notes") : r.view;
+  $$("[data-nav]").forEach((a) => a.dataset.nav === nav ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  const moreBtn = $("#dockMore");
+  if (moreBtn) ["outliner", "tasks", "queries"].includes(nav) ? moreBtn.setAttribute("aria-current", "page") : moreBtn.removeAttribute("aria-current");
+  const i = $$(".dock a").findIndex((a) => a.dataset.nav === nav), pill = $(".dock i");
+  pill.classList.toggle("off", i < 0);
+  if (i >= 0) pill.style.setProperty("--i", i);
+}
+async function route() {
+  const r = parseHash(location.hash), isForward = forward, mine = ++turn;
+  forward = false;
+  if (r.h && current?.view === "note" && current.path === r.path && $(".md", host) && !editing?.open()) { current = r; return jump(r.h); }
+  route.busy = true;
+  current = r;
+  editing = null;
+  mark(r);
+  const mount = (node) => { host.replaceChildren(node); };
+  const slow = setTimeout(() => { if (mine === turn) { mount(skeleton(r.view)); scrollTo(0, 0); } }, 140);
+  if (!notes && !["notes", "people"].includes(r.view)) loadNotes().catch(() => {});
+  let page;
+  try { page = await views[r.view](r); }
+  catch (err) { page = errorPage(err, r); }
+  clearTimeout(slow);
+  if (mine !== turn) return;
+  if (r.view !== "graph") page.node.classList.add("enter");
+  mount(page.node);
+  document.title = (page.title ? page.title + " · " : "") + "Brain";
+  page.ready?.();
+  scrollTo(0, isForward ? 0 : scrolls.get(r.hash) || 0);
+  route.busy = false;
+  if (r.h) jump(r.h);
+  else if (isForward && !host.contains(document.activeElement)) { const h = $("h1", host); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
+  drawRail();
+}
+function errorPage(err, r) {
+  const gone = err.status === 404 && r.view === "note";
+  const [title, text] = gone ? ["No note here yet", `Nothing is saved at ${esc(r.path)}. It may have been moved or renamed.`] : explain(err).map(esc);
+  const node = el(emptyState(title, text, gone
+    ? `<button class="btn primary" data-create="${esc(r.path.replace(/\.md$/i, ""))}">Create it</button><a class="btn" href="#/notes">All notes</a>`
+    : `<button class="btn primary" data-retry>Try again</button>`));
+  node.firstChild.setAttribute("role", "alert");
+  node.onclick = (e) => { if (e.target.closest("[data-retry]")) route(); };
+  return { node, title };
+}
+
+/* ---------- dialogs ---------- */
+function ask(title, text, actions) {
+  return new Promise((done) => {
+    dialog.innerHTML = `<h2 id="dlgTitle">${title}</h2><p>${text}</p><div class="actions">${actions.map(([v, label, kind]) => `<button class="btn ${kind}" value="${v}">${label}</button>`).join("")}</div>`;
+    dialog.returnValue = "";
+    dialog.onclick = (e) => { const b = e.target.closest("button"); if (b) dialog.close(b.value); else if (e.target === dialog && outside(e)) dialog.close(); };
+    dialog.onclose = () => done(dialog.returnValue);
+    dialog.showModal();
+    $(".primary, .danger", dialog)?.focus();
+  });
+}
+function outside(e) { const r = dialog.getBoundingClientRect(); return e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right; }
+function formDialog(title, fields, submit, run) {
+  dialog.innerHTML = `<h2 id="dlgTitle">${title}</h2><form autocomplete="off">${fields}<output role="alert"></output><div class="actions"><button type="button" class="btn bare">Cancel</button><button class="btn primary">${submit}</button></div></form>`;
+  const form = $("form", dialog), out = $("output", form), button = $(".primary", form);
+  dialog.onclose = null;
+  dialog.onclick = (e) => { if (e.target.closest("[type=button]")) dialog.close(); };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    button.disabled = true; out.textContent = "";
+    try { await run(form); } catch (err) { out.textContent = err.status === undefined ? err.message : explain(err)[1]; }
+    button.disabled = false;
+  };
+  dialog.showModal();
+  return form;
+}
+function checkPath(path) {
+  if (/[[\]#^|\\:*?"<>]/.test(path)) throw Error('Names can’t contain [ ] # ^ | \\ : * ? " < >');
+  if (path.split("/").some((p) => !p.trim() || p.startsWith("."))) throw Error("Give every folder and note a name.");
+  if (notes?.some((n) => n.path.toLowerCase() === path.toLowerCase())) throw Error("A note with that name is already there.");
+}
+const cleanPath = (folder, name) => [...folder.split("/"), ...name.replace(/\.md$/i, "").split("/")].map((s) => s.trim()).filter(Boolean).join("/") + ".md";
+const folderOptions = () => `<datalist id="folders">${[...new Set((notes || []).map((n) => folderOf(n.path)).filter(Boolean))].sort().map((f) => `<option value="${esc(f)}">`).join("")}</datalist>`;
+
+async function createNote({ name = "", folder = "", person = false } = {}) {
+  if (name.includes("/")) { folder = folderOf(name); name = baseName(name); }
+  const [templates] = await Promise.all([api("templates").catch(() => []), notes || loadNotes().catch(() => {})]);
+  const usable = templates.filter((t) => t.name !== "daily"), guess = person || folder === "people" ? "person" : "";
+  const form = formDialog(person ? "New person" : "New note", `
+    <label>Name<input class="field" name="name" required value="${esc(name)}" autocapitalize="sentences"></label>
+    <label${person ? " hidden" : ""}>Folder<input class="field" name="folder" list="folders" value="${esc(person ? "people" : folder)}" placeholder="Top level" autocapitalize="off"></label>${folderOptions()}
+    ${usable.length ? `<label>Start from<select class="field" name="template"><option value="">Blank note</option>${usable.map((t) => `<option value="${esc(t.name)}"${t.name === guess ? " selected" : ""}>${esc(t.name)} template</option>`).join("")}</select></label>` : ""}
+    <p class="hint"></p>`, "Create", async (f) => {
+    const label = f.elements.name.value.trim(), path = cleanPath(f.elements.folder.value, label), template = f.elements.template?.value;
+    if (!label) throw Error("Give the note a name.");
+    checkPath(path);
+    await api("notes", "POST", template ? { path, template } : { path, content: `# ${baseName(path)}\n\n` });
+    await loadNotes().catch(() => {});
+    dialog.close();
+    go(noteHref(path, "", true));
+  });
+  const hint = $(".hint", form), show = () => { const n = form.elements.name.value.trim(); hint.textContent = n ? "Saves to " + cleanPath(form.elements.folder.value, n) : ""; };
+  form.oninput = show; show();
+  form.elements.name.focus();
+}
+
+/* ---------- Markdown ---------- */
+const INLINE = new RegExp([
+  /\\(?<escd>[\\`*_[\]#()~=!|-])/, /(?<tick>`+)(?<code>[^\n]*?[^`\n])\k<tick>(?!`)/,
+  /(?<bang>!?)\[\[(?<wiki>[^[\]\n]+)\]\]/, /(?<mbang>!?)\[(?<mtext>[^\]\n]*)\]\((?<dest><[^>\n]+>|(?:[^\s()]|\([^\n()]*\))+)(?:\s+"[^"\n]*")?\)/,
+  /\{\{\s*embed\s+\(\((?<embed>[\w-]+)\)\)\s*\}\}/, /\(\((?<ref>[\w-]+)\)\)/, /\*\*(?=\S)(?<bold>.+?)(?<=\S)\*\*/, /~~(?<gone>.+?)~~/, /==(?=\S)(?<hi>.+?)(?<=\S)==/,
+  /(?<![\w*])(?<em>[*_])(?=[^\s*_])(?<ital>.+?)(?<=\S)\k<em>(?![\w*])/, /(?<url>https?:\/\/[^\s<>"')\]]*[^\s<>"')\].,;:!?])/,
+  /(?<=^|[\s(>[{'"*,;])#(?<tag>[\w/-]*[A-Za-z_/-][\w/-]*)/, /(?<br>\n)/,
+].map((r) => r.source).join("|"), "g");
+const missing = (label, target) => target
+  ? `<button class="missing" data-create="${esc(target)}" title="No note called “${esc(target)}” yet. Tap to create it.">${esc(label)}</button>`
+  : `<span class="missing dead" title="Nothing found for this reference">${esc(label)}</span>`;
+function reference(path, label, { anchor = "", embed = false, target = "", cls = "" } = {}) {
+  if (!path) return missing(label, /\.\w{2,4}$/.test(target) && !/\.md$/i.test(target) ? "" : target.replace(/^(\.\.?\/)+|\.md$/gi, ""));
+  if (/\.md$/i.test(path)) return `<a class="${cls}" href="${esc(noteHref(path, anchor))}">${esc(label)}</a>`;
+  if (!path.startsWith("attachments/")) return missing(label, "");
+  const url = "/api/v1/attachments/" + encPath(path.slice(12));
+  const image = embed && /\.(png|jpe?g|webp|gif|avif|svg)$/i.test(path), width = /^\d+$/.test(label) ? ` width="${label}"` : "";
+  return `<a href="${esc(url)}" target="_blank" rel="noopener">${image ? `<img loading="lazy" alt="${width ? "" : esc(label)}"${width} src="${esc(url)}">` : esc(label)}</a>`;
+}
+function inline(text, ctx) {
+  let html = "", at = 0;
+  for (const m of text.matchAll(INLINE)) {
+    const g = m.groups;
+    html += esc(text.slice(at, m.index));
+    at = m.index + m[0].length;
+    if (g.escd) html += esc(g.escd);
+    else if (g.tick) html += `<code>${esc(g.code)}</code>`;
+    else if (g.wiki) {
+      const bar = g.wiki.indexOf("|"), dest = (bar < 0 ? g.wiki : g.wiki.slice(0, bar)).replace(/\\$/, ""), alias = bar < 0 ? "" : g.wiki.slice(bar + 1).trim();
+      const [target, ...sub] = dest.split("#").map((s) => s.trim());
+      html += reference(target ? ctx.resolve(target) : ctx.path, alias || [target, ...sub].filter(Boolean).join(" › "), { anchor: sub.at(-1), embed: !!g.bang, target });
+    } else if (g.dest) {
+      const dest = g.dest.replace(/^<|>$/g, "");
+      if (/^(https?:|mailto:|tel:)/i.test(dest)) html += `<a href="${esc(dest)}" target="_blank" rel="noopener noreferrer">${g.mbang ? esc(g.mtext || dest) : inline(g.mtext || dest, { ...ctx, plain: true })}</a>`;
+      else if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(dest)) html += esc(g.mtext || dest);
+      else {
+        let [target, sub = ""] = dest.split("#");
+        try { target = decodeURIComponent(target); sub = decodeURIComponent(sub); } catch {}
+        html += reference(target ? ctx.resolve(target) : ctx.path, g.mtext || target, { anchor: sub, embed: !!g.mbang, target });
+      }
+    } else if (g.embed) html += `<div class="block-embed" data-embed="${esc(g.embed)}">${esc(m[0])}</div>`;
+    else if (g.ref) html += `<span data-ref="${g.ref}">${esc(m[0])}</span>`;
+    else if (g.bold) html += `<strong>${inline(g.bold, ctx)}</strong>`;
+    else if (g.gone) html += `<del>${inline(g.gone, ctx)}</del>`;
+    else if (g.hi) html += `<mark>${inline(g.hi, ctx)}</mark>`;
+    else if (g.em) html += `<em>${inline(g.ital, ctx)}</em>`;
+    else if (g.url) html += ctx.plain ? esc(g.url) : `<a href="${esc(g.url)}" target="_blank" rel="noopener noreferrer">${esc(g.url.replace(/^https?:\/\/(www\.)?/, ""))}</a>`;
+    else if (g.tag) html += `<button class="hash" data-tag="${esc(g.tag)}">#${esc(g.tag)}</button>`;
+    else html += "<br>";
+  }
+  return html + esc(text.slice(at));
+}
+const RE = {
+  fence: /^\s*(`{3,}|~{3,})(.*)$/, head: /^(#{1,6})\s+(.+?)\s*#*$/, rule: /^\s*([-*_])(\s*\1){2,}\s*$/, quote: /^\s*>\s?/,
+  item: /^(\s*)([-*+]|\d+[.)])(\s+|$)(.*)$/, delim: /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/, id: /(?:^|\s)\^([\w-]+)\s*$/, prop: /^\s*id::\s+([\w-]+)\s*$/,
+};
+const keyed = (text) => { const m = text.match(RE.id); return m ? [text.slice(0, m.index), ` data-key="^${m[1]}"`] : [text, ""]; };
+const cells = (line) => line.trim().replace(/\[\[[^\]]*\]\]|`[^`]*`|\\\|/g, (m) => m.replace(/\\?\|/g, "\u0001")).replace(/^\||\|$/g, "").split("|").map((c) => c.replace(/\u0001/g, "|").trim());
+function blocks(lines, ctx, tight = false) {
+  const out = [];
+  const starts = (i) => RE.fence.test(lines[i]) || RE.head.test(lines[i]) || RE.rule.test(lines[i]) || RE.quote.test(lines[i]) || RE.item.test(lines[i]) || (lines[i].includes("|") && RE.delim.test(lines[i + 1] ?? "") && lines[i + 1].includes("-"));
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i]; let m;
+    if (!line.trim()) { i++; continue; }
+    if ((m = line.match(RE.fence))) {
+      const body = [], end = m[1];
+      for (i++; i < lines.length && !lines[i].trim().startsWith(end); i++) body.push(lines[i]);
+      i++; out.push(`<pre tabindex="0"><code>${esc(body.join("\n"))}</code></pre>`);
+    } else if ((m = line.match(RE.head))) {
+      const [text, key] = keyed(m[2]), n = m[1].length;
+      out.push(`<h${n}${key} data-h="${esc(text)}">${inline(text, ctx)}</h${n}>`); i++;
+    } else if (RE.rule.test(line)) { out.push("<hr>"); i++; }
+    else if (RE.quote.test(line)) {
+      const body = [];
+      while (i < lines.length && lines[i].trim() && (RE.quote.test(lines[i]) || !starts(i))) body.push(lines[i++].replace(RE.quote, ""));
+      const call = body[0].match(/^\[!(\w+)\][+-]?\s*(.*)$/);
+      out.push(call ? `<div class="callout"><b>${inline(call[2] || call[1][0].toUpperCase() + call[1].slice(1).toLowerCase(), ctx)}</b>${blocks(body.slice(1), ctx)}</div>` : `<blockquote>${blocks(body, ctx)}</blockquote>`);
+    } else if (line.includes("|") && i + 1 < lines.length && RE.delim.test(lines[i + 1]) && lines[i + 1].includes("-")) {
+      const align = cells(lines[i + 1]).map((c) => /^:-+:$/.test(c) ? ' style="text-align:center"' : /-:$/.test(c) ? ' style="text-align:right"' : "");
+      const row = (l, t) => { const c = cells(l); return `<tr>${align.map((a, k) => `<${t}${a}>${inline(c[k] || "", ctx)}</${t}>`).join("")}</tr>`; };
+      const head = row(line, "th"); let body = "";
+      for (i += 2; i < lines.length && lines[i].includes("|") && lines[i].trim(); i++) body += row(lines[i], "td");
+      out.push(`<div class="table" tabindex="0"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>`);
+    } else if ((m = line.match(RE.item))) {
+      const indent = m[1].length, ordered = /\d/.test(m[2]), items = [];
+      while (i < lines.length && (m = lines[i].match(RE.item)) && m[1].length >= indent && m[1].length < indent + 2 && /\d/.test(m[2]) === ordered && !RE.rule.test(lines[i])) {
+        const body = [m[4]], pad = m[1].length + 1;
+        for (i++; i < lines.length; i++) {
+          const lead = lines[i].match(/^\s*/)[0].length;
+          if (!lines[i].trim()) { if ((lines[i + 1] ?? "").match(/^\s*/)[0].length > pad - 1 && (lines[i + 1] ?? "").trim()) { body.push(""); continue; } break; }
+          if (lead < pad && starts(i)) break;
+          body.push(lines[i].slice(Math.min(lead, pad + (ordered ? 2 : 1))));
+        }
+        const task = body[0].match(/^\[([ xX])\]\s+(.*)$/);
+        if (task) body[0] = task[2];
+        let [text, key] = keyed(body[0]); body[0] = text;
+        const own = body.findIndex((l) => RE.item.test(l) || RE.fence.test(l)), at = body.slice(1, own > 0 ? own : undefined).findIndex((l) => RE.prop.test(l));
+        if (at >= 0) key = ` data-key="^${body.splice(at + 1, 1)[0].match(RE.prop)[1]}"`;
+        items.push(`<li${key}${task ? ` class="task${task[1] === " " ? "" : " done"}"` : ""}>${task ? `<span class="box${task[1] === " " ? "" : " on"}" role="img" aria-label="${task[1] === " " ? "To do" : "Done"}"></span>` : ""}${blocks(body, ctx, true)}</li>`);
+        while (i < lines.length && !lines[i].trim() && RE.item.test(lines[i + 1] ?? "") && lines[i + 1].match(/^\s*/)[0].length >= indent) i++;
+      }
+      const start = ordered && parseInt(line.trim(), 10);
+      out.push(ordered ? `<ol${start !== 1 ? ` start="${start}"` : ""}>${items.join("")}</ol>` : `<ul>${items.join("")}</ul>`);
+    } else {
+      const text = [line]; i++;
+      while (i < lines.length && lines[i].trim() && !starts(i)) text.push(lines[i++]);
+      const [body, key] = keyed(text.map((t) => t.trim()).join("\n"));
+      if (!body.trim() && key && out.length) out.push(`<div${key}>${out.pop()}</div>`);
+      else out.push(tight ? `<span${key}>${inline(body, ctx)}</span>` : `<p${key}>${inline(body, ctx)}</p>`);
+    }
+  }
+  return out.join("");
+}
+const plainText = (s) => s.replace(/!?\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, a, b) => b || a).replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^\s*(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "").replace(/\*\*|~~|==|`/g, "").replace(/\s+/g, " ").trim();
+function renderMd(node, note, body) {
+  const links = new Map(note.links.filter((l) => l.resolved).map((l) => [l.target, l.resolved]));
+  node.innerHTML = blocks(body.replace(/\r\n?/g, "\n").split("\n"), { path: note.path, resolve: (t) => links.get(t) || findNote(t) });
+  const seen = new Map();
+  $$("[data-ref]", node).forEach(async (span) => {
+    const id = span.dataset.ref;
+    if (!seen.has(id)) seen.set(id, api("outliner/ref/" + enc(id)).catch((err) => err.status === 404 ? api("blocks/" + enc(id)) : Promise.reject(err)));
+    try {
+      const b = await seen.get(id), text = plainText(b.text || "");
+      span.innerHTML = reference(b.path, text.length > 260 ? text.slice(0, 260) + "…" : text || id, { anchor: "^" + id, cls: "blockref" });
+      span.firstChild.title = "From " + noteTitle(b.path);
+    } catch (err) { span.innerHTML = missing(span.textContent, ""); if (err.status !== 404) span.firstChild.title = "Couldn’t load this block"; }
+  });
+  window.__BrainHooks?.onRenderMd?.(node, note);
+}
+const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+function jump(h) {
+  const to = $$(".md [data-key], .md [data-h]", host).find((n) => h.startsWith("^") ? n.dataset.key === h : n.dataset.h !== undefined && norm(n.dataset.h) === norm(h));
+  if (!to) return toast("That section isn’t in this note any more");
+  $$(".lit", host).forEach((n) => n.classList.remove("lit"));
+  to.classList.add("lit");
+  to.scrollIntoView({ block: to.dataset.h ? "start" : "center", behavior: calm.matches ? "auto" : "smooth" });
+}
+const stripFront = (raw) => raw.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "");
+
+/* ---------- Today ---------- */
+let capture = "";
+async function viewToday() {
+  const [{ date, note }, all] = await Promise.all([api("today"), api("notes?folder=journal")]);
+  const have = new Set(all.map((n) => n.path)), end = new Date(date + "T12:00:00Z");
+  const days = Array.from({ length: 14 }, (_, i) => new Date(end - (13 - i) * 864e5).toISOString().slice(0, 10));
+  const body = note.body.replace(/^\s*#\s+.+\n?/, ""), written = body.replace(/^\s*#+.*$/gm, "").trim();
+  const node = el(`
+    <header class="head"><div><h1>${utcDay(date, { weekday: "long" })}</h1><p>${utcDay(date, { month: "long", day: "numeric", year: "numeric" })}</p></div></header>
+    <form class="composer glass"><textarea rows="1" aria-label="Add to today" placeholder="Add to today" enterkeyhint="send"></textarea><button class="btn primary" disabled>Add</button></form>
+    <div class="cols"><section aria-label="Today’s note">
+      <article class="md"></article>
+      <a class="textlink" href="${esc(noteHref(note.path))}">Open today’s note${icon("chev")}</a></section>
+    <aside class="aside"><section><h2 class="label">Last two weeks</h2><div class="days">${days.map((d) => {
+      const inner = `${utcDay(d, { weekday: "short" })}<b>${Number(d.slice(8))}</b>`, path = `journal/${d}.md`, name = utcDay(d, { month: "long", day: "numeric" });
+      return have.has(path) || d === date ? `<a class="day${d === date ? " now" : ""}" href="${esc(noteHref(path))}" aria-label="${name}">${inner}</a>` : `<span class="day" aria-label="${name}, no entry">${inner}</span>`;
+    }).join("")}</div><button class="textlink" data-journal>All journal days${icon("chev")}</button></section></aside></div>`, "view wide");
+  const md = $(".md", node), form = $("form", node), box = $("textarea", form), add = $("button", form);
+  if (written) renderMd(md, note, body);
+  else md.innerHTML = emptyState("Nothing written yet", "The first line you add lands here, and in the journal folder.", "", true);
+  const fit = () => { add.disabled = !box.value.trim(); capture = box.value; if (!CSS.supports("field-sizing", "content")) { box.style.height = "auto"; box.style.height = box.scrollHeight + "px"; } };
+  box.value = capture;
+  box.oninput = fit;
+  box.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const text = box.value.trim();
+    if (!text || add.disabled) return;
+    add.disabled = box.readOnly = true;
+    try {
+      // Unlike a plain append, this starts a missing day from its template.
+      await api("journal/append", "POST", { date, text: "- " + text.replace(/\n/g, "\n  ") });
+      box.value = capture = "";
+      if (!notes?.some((n) => n.path === note.path)) loadNotes().catch(() => {});
+      if (node.isConnected) { const fresh = await api("today?date=" + date); renderMd(md, fresh.note, fresh.note.body.replace(/^\s*#\s+.+\n?/, "")); }
+      toast("Added to today");
+    } catch (err) { fail(err); }
+    box.readOnly = false; fit(); if (node.isConnected) box.focus();
+  };
+  $("[data-journal]", node).onclick = () => { browse.filter = "journal/"; browse.mode = "recent"; go("#/notes"); };
+  return { node, title: "Today", ready: fit };
+}
+
+/* ---------- Notes and People ---------- */
+const browse = { filter: "", mode: store.get("mode") || "recent" };
+const rowHtml = (n, side, sub) => `<li><a class="row" href="${esc(noteHref(n.path))}"><b>${esc(nice(n.title))}</b><span>${esc(side)}</span><span>${esc(sub)}</span></a></li>`;
+async function viewNotes() {
+  const list = await loadNotes();
+  const node = el(`<header class="head"><div><h1>Notes</h1><p>${plural(list.length, "note")}</p></div><button class="btn primary" data-new>${icon("plus")}New note</button></header>
+    ${list.length ? `<div class="tools"><input class="field" type="search" aria-label="Filter by title or folder" placeholder="Filter by title or folder"><div class="seg only-phone" role="group" aria-label="Arrange notes"><button data-mode="recent">Recent</button><button data-mode="folders">Folders</button></div></div><div class="results"></div>`
+      : emptyState("No notes yet", "Start with anything. Link to other notes with [[double brackets]] and they’ll connect here.")}`);
+  $("[data-new]", node).onclick = () => createNote();
+  const input = $("input", node), out = $(".results", node);
+  if (!input) return { node, title: "Notes" };
+  const recent = [...list].sort((a, b) => b.mtime.localeCompare(a.mtime));
+  let shown = 60;
+  const draw = () => {
+    const q = browse.filter.trim().toLowerCase(), folders = browse.mode === "folders" && matchMedia("(max-width:759px)").matches;
+    $$("[data-mode]", node).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === browse.mode)));
+    if (folders && !q) { out.innerHTML = `<div class="tree">${treeHtml(list)}</div>`; return; }
+    const rank = (n) => { const t = n.title.toLowerCase(); return !q ? 0 : t.startsWith(q) ? 0 : t.includes(q) ? 1 : 2; };
+    let hits = recent.filter((n) => (n.title + "\n" + n.path).toLowerCase().includes(q)).sort((a, b) => rank(a) - rank(b));
+    if (q === "journal/") hits.sort((a, b) => b.path.localeCompare(a.path));
+    out.innerHTML = hits.length ? `<ul class="rows">${hits.slice(0, shown).map((n) => rowHtml(n, ago(n.mtime), folderOf(n.path) || "Top level")).join("")}</ul>${hits.length > shown ? `<button class="textlink" data-more>Show ${hits.length - shown} more</button>` : ""}`
+      : emptyState("No match", `No title or folder contains “${esc(browse.filter)}”.`, `<a class="btn" href="#/search?q=${enc(browse.filter)}">Search inside notes</a>`, true);
+  };
+  input.value = browse.filter;
+  input.oninput = () => { browse.filter = input.value; draw(); };
+  node.addEventListener("click", (e) => {
+    const mode = e.target.closest("[data-mode]")?.dataset.mode;
+    if (mode) { browse.mode = mode; store.set("mode", mode); draw(); }
+    if (e.target.closest("[data-more]")) { shown = Infinity; draw(); }
+  });
+  draw();
+  return { node, title: "Notes" };
+}
+async function viewPeople() {
+  const list = (await loadNotes()).filter((n) => n.path.startsWith("people/") && !/\/index\.md$/i.test(n.path)).sort((a, b) => a.title.localeCompare(b.title));
+  const node = el(`<header class="head"><div><h1>People</h1><p>${list.length ? plural(list.length, "note") : "Notes in the people folder"}</p></div><button class="btn primary" data-new>${icon("plus")}New person</button></header>
+    ${list.length > 7 ? '<div class="tools"><input class="field" type="search" aria-label="Filter people" placeholder="Filter people"></div>' : ""}<div class="results"></div>`);
+  $("[data-new]", node).onclick = () => createNote({ person: true });
+  const out = $(".results", node), input = $("input", node);
+  const about = (n) => { const f = n.frontmatter || {}; return [f.role || f.relationship, f.company || f.org].filter((v) => typeof v === "string" && v).join(", "); };
+  const draw = () => {
+    const q = (input?.value || "").trim().toLowerCase(), hits = list.filter((n) => (n.title + " " + about(n)).toLowerCase().includes(q));
+    let last = "";
+    out.innerHTML = hits.length ? hits.map((n) => {
+      const first = n.title[0].toUpperCase(), head = first === last ? "" : `${last ? "</ul>" : ""}<h2 class="letter">${esc(first)}</h2><ul class="rows">`;
+      last = first;
+      return head + rowHtml(n, ago(n.mtime), about(n));
+    }).join("") + "</ul>" : list.length ? emptyState("No match", `Nobody here matches “${esc(input.value)}”.`, "", true)
+      : emptyState("No people yet", "Each person is a plain note. Link to one from anywhere with [[their name]] and every mention shows up on their page.");
+  };
+  if (input) input.oninput = draw;
+  draw();
+  return { node, title: "People" };
+}
+
+/* ---------- One note ---------- */
+// Today’s note opens as a preview until its first line or edit is saved.
+async function openNote(path) {
+  const today = etDate(new Date());
+  if (path !== `journal/${today}.md`) return api("notes/" + enc(path));
+  const { exists, note } = await api("today?date=" + today);
+  return { ...note, preview: !exists };
+}
+async function viewNote({ path, edit }) {
+  const [note] = await Promise.all([openNote(path), notes || loadNotes().catch(() => {})]);
+  const locked = note.path === LOG; // the server refuses changes to the log
+  const meta = notes?.find((n) => n.path === path), title = String(note.frontmatter?.title || note.frontmatter?.name || "") || meta?.title || baseName(path);
+  const parent = path.startsWith("people/") ? "#/people" : path.startsWith("journal/") ? "#/today" : "#/notes";
+  const body = note.body.replace(/^\s*#\s+(.+)\n?/, (all, h) => norm(h) === norm(title) ? "" : all);
+  const val = (v) => (Array.isArray(v) ? v : [v]).map((x) => typeof x === "object" && x ? esc(Object.entries(x).map(([k, y]) => `${k}: ${y}`).join(", ")) : inline(String(x), { path, resolve: findNote })).join(", ");
+  const props = Object.entries(note.frontmatter || {}).filter(([k, v]) => !["title", "name", "tags", "tag"].includes(k) && v !== "" && v !== null && !(Array.isArray(v) && !v.length));
+  const seen = new Set(), outgoing = note.links.filter((l) => { const k = (l.resolved || l.target).toLowerCase(); return !seen.has(k) && seen.add(k); });
+  const node = el(`
+    <div class="bar glass"><a class="icon-btn" href="${parent}" aria-label="Back" data-back>${icon("back")}</a><span class="crumb">${esc(folderOf(path).split("/").join(" / ") || "Top level")}</span>
+      <a class="icon-btn" href="#/graph?note=${enc(path)}" aria-label="Local graph" title="Local graph">${icon("near")}</a><button class="btn primary" data-save hidden>Save</button><div class="seg" role="group" aria-label="Mode"${locked ? " hidden" : ""}><button data-to="read" aria-pressed="true">Read</button><button data-to="outliner" aria-pressed="false">Outliner</button><button data-to="edit" aria-pressed="false">Edit</button></div></div>
+    <div class="cols"><article class="doc"><h1 class="title">${esc(isDay(title) ? utcDay(title, { weekday: "long", month: "long", day: "numeric" }) : title)}</h1>
+      <div class="facts">${meta ? `<span>Edited ${ago(meta.mtime)}</span>` : ""}${note.preview ? "<span>Not created yet. Saving an edit creates it.</span>" : `<a class="textlink" target="_blank" rel="noopener" href="/sb/${esc(encPath(path.replace(/\.md$/i, "")))}">Open in SilverBullet${icon("out")}</a>${locked ? "" : '<button class="textlink" data-move>Move</button>'}`}</div>
+      <div data-read>${props.length ? `<dl class="props">${props.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${val(v)}</dd>`).join("")}</dl>` : ""}<div class="md"></div></div>
+      <textarea class="editor" aria-label="Markdown source" spellcheck="true" hidden></textarea></article>
+    <aside class="aside" data-aside>
+      <section data-outline hidden><h2 class="label">On this page</h2><div class="linklist"></div></section>
+      <section><h2 class="label">Linked from</h2><div class="linklist">${note.backlinks.filter((b) => b.path !== LOG).map((b) => `<a href="${esc(noteHref(b.path))}">${esc(nice(b.title))}</a>`).join("") || '<p class="none">No other note links here yet.</p>'}</div></section>
+      <section><h2 class="label">Links to</h2><div class="linklist">${outgoing.map((l) => reference(l.resolved, l.alias && !/^\d+$/.test(l.alias) && !l.resolved?.endsWith(".md") ? l.alias : l.resolved ? (l.resolved.endsWith(".md") ? noteTitle(l.resolved) : l.resolved.slice(12)) : l.target, { target: l.target })).join("") || '<p class="none">No links in this note yet.</p>'}</div></section>
+      ${note.tags.length ? `<section><h2 class="label">Tags</h2><div class="tagset">${note.tags.map((t) => `<button data-tag="${esc(t)}">#${esc(t)}</button>`).join("")}</div></section>` : ""}
+    </aside></div>`, "view wide");
+
+  const md = $(".md", node), read = $("[data-read]", node), area = $("textarea", node), save = $("[data-save]", node), draftKey = "draft:" + path;
+  let base = note.raw;
+  const show = (text) => {
+    if (text.trim()) renderMd(md, note, text);
+    else md.innerHTML = emptyState("This note is empty", "Switch to Edit to start writing.", '<button class="btn" data-to="edit">Write something</button>', true);
+    const heads = $$("[data-h]", md).filter((h) => /H[1-3]/.test(h.tagName)), box = $("[data-outline]", node);
+    box.hidden = heads.length < 3;
+    $(".linklist", box).innerHTML = heads.map((h) => `<a href="${esc(noteHref(path, h.dataset.h))}">${esc(plainText(h.dataset.h))}</a>`).join("");
+  };
+  const grow = () => { if (!CSS.supports("field-sizing", "content")) { const y = scrollY; area.style.height = "auto"; area.style.height = area.scrollHeight + "px"; scrollTo(0, y); } };
+  const dirty = () => area.value !== base;
+  const sync = () => { save.hidden = !dirty(); store.set(draftKey, dirty() ? { base, text: area.value } : null); };
+  const mode = (to) => {
+    const on = to === "edit" && !locked;
+    if (area.hidden === !on) return;
+    area.hidden = !on; read.hidden = on; $("[data-aside]", node).hidden = on;
+    $$(".bar [data-to]", node).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.to === to)));
+    if (on) { grow(); area.focus({ preventScroll: true }); } else show(dirty() ? stripFront(area.value) : body);
+  };
+  // Agents write to the same files, so check for a newer version before overwriting.
+  const doSave = async (reload = true) => {
+    if (!dirty()) return true;
+    save.disabled = area.readOnly = true;
+    try {
+      const text = area.value, live = await openNote(path).catch((e) => { if (e.status === 404) return null; throw e; });
+      if (live && live.raw !== base && live.raw !== text) {
+        const pick = await ask("This note changed while you were editing", "Someone else, probably an agent, saved a newer version. Replacing it keeps yours; theirs stays in Changes.", [["stay", "Keep editing", "bare"], ["mine", "Replace with mine", "danger"]]);
+        if (pick !== "mine") return false;
+      }
+      await api("notes/" + enc(path), "PUT", { content: text });
+      base = text; sync(); toast("Saved");
+      loadNotes().catch(() => {});
+      if (reload && node.isConnected) { current = parseHash(noteHref(path)); history.replaceState(null, "", current.hash); route(); }
+      return true;
+    } catch (err) { fail(err); return false; }
+    finally { save.disabled = area.readOnly = false; }
+  };
+  area.value = area.defaultValue = base;
+  // Textareas normalise line endings; compare like with like.
+  base = area.value;
+  const draft = store.get(draftKey), restore = draft && draft.text !== base;
+  if (restore) { area.value = draft.text; base = draft.base; }
+  area.oninput = () => { grow(); sync(); };
+  save.onclick = () => doSave();
+  node.addEventListener("click", (e) => {
+    const to = e.target.closest("[data-to]");
+    if (to) {
+      if (to.dataset.to === "outliner") {
+        if (dirty()) return toast("Save or discard your edits before switching to Outliner", true);
+        return go(`#/outliner/${encPath(path)}`);
+      }
+      mode(to.dataset.to);
+    }
+    if (e.target.closest("[data-move]")) movePath(path);
+  });
+  show(body);
+  return { node, title, ready() {
+    editing = { path, dirty, save: doSave, open: () => !area.hidden, toggle: () => mode(area.hidden ? "edit" : "read"), discard() { area.value = base; sync(); } };
+    if (restore) { save.hidden = false; mode("edit"); toast("Restored your unsaved edits"); } else if (edit) mode("edit");
+  } };
+}
+function movePath(path) {
+  if (editing?.dirty()) return toast("Save your edits before moving this note", true);
+  const form = formDialog("Move or rename", `<label>Name<input class="field" name="name" required value="${esc(baseName(path))}"></label>
+    <label>Folder<input class="field" name="folder" list="folders" value="${esc(folderOf(path))}" placeholder="Top level" autocapitalize="off"></label>${folderOptions()}<p class="hint">Links in other notes are updated to match.</p>`, "Move", async (f) => {
+    const to = cleanPath(f.elements.folder.value, f.elements.name.value);
+    if (to === path) return dialog.close();
+    checkPath(to);
+    const done = await api("move", "POST", { from: path, to });
+    await loadNotes().catch(() => {});
+    dialog.close();
+    toast(done.updated?.length ? `Moved, and updated ${plural(done.updated.length, "note")}` : "Moved");
+    go(noteHref(done.to || to));
+  });
+  form.elements.name.select();
+}
+
+/* ---------- Search ---------- */
+async function viewSearch({ q, tag }) {
+  const node = el(`<header class="head"><h1>Search</h1></header><div class="tools"><input class="field" type="search" aria-label="Search notes" placeholder="Search titles and text" enterkeyhint="search" autocapitalize="off" value="${esc(q)}"></div><div class="tagset pick" role="group" aria-label="Filter by tag"></div><div class="results"></div><span class="sr" role="status"></span>`);
+  const box = $("input", node), out = $(".results", node), chips = $(".tagset", node), say = $("[role=status]", node);
+  let timer, seq = 0, tags = [], all = false;
+  // Split on the matches before escaping, so a term like "lt" can’t match inside "&lt;".
+  const lit = (text, terms) => terms.length ? String(text).split(new RegExp(`(${terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi"))
+    .map((part, i) => i % 2 ? `<mark>${esc(part)}</mark>` : esc(part)).join("") : esc(text);
+  // Server snippets are raw source cut mid-note: drop frontmatter, the repeated title and link syntax.
+  const snippet = (n) => {
+    let t = (n.snippet || "").replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, "$1");
+    const cut = t.search(/\s---(\s|$)/);
+    if (cut >= 0 && /^---\s|(^|\s)(tags|title|name|role|type)?:\s|\]$/.test(t.slice(0, cut + 1).trim() + " ")) t = t.slice(cut + 5);
+    t = t.replace(/^[-\s]*#+\s+/, "");
+    // The cut can land inside the title, so drop whatever tail of it is left.
+    for (let i = 0; i < n.title.length - 2; i++) if (t.startsWith(n.title.slice(i))) { t = t.slice(n.title.length - i); break; }
+    t = t.replace(/(^|\s)#{2,6}\s+\S+\s+(?=- )/g, "$1").replace(/(^|\s)- \[[ xX]\](?=\s)/g, "$1").replace(/\s*\|[\s|:-]*/g, "  ");
+    return plainText(t.replace(/!\[\[[^\]]*\]\]/g, "").replace(/\(\([\w-]+\)\)/g, "…").replace(/(^|\s)(#{1,6}|-|- \[[ x]\]|>)(?=\s)/g, "$1")).replace(/\[\[|\]\]|(^|\s)\*(?=\w)/g, "$1").replace(/\s\^[\w-]+(?=\s|$)/g, "").replace(/\s+/g, " ").trim();
+  };
+  async function run() {
+    const mine = ++seq, text = box.value.trim(), low = text.toLowerCase();
+    const hash = "#/search" + (text || tag ? "?" + new URLSearchParams({ ...(text && { q: text }), ...(tag && { tag }) }) : "");
+    if (current.view === "search" && node.isConnected) { history.replaceState(null, "", hash); current.hash = hash; }
+    if (!text && !tag) {
+      const list = (notes || await loadNotes()).slice().sort((a, b) => b.mtime.localeCompare(a.mtime)).slice(0, 6);
+      if (mine === seq) { say.textContent = ""; out.innerHTML = list.length ? `<h2 class="label">Recently edited</h2><ul class="rows">${list.map((n) => rowHtml(n, ago(n.mtime), folderOf(n.path) || "Top level")).join("")}</ul>` : emptyState("Nothing to search yet", "Notes you write will be searchable here.", "", true); }
+      return;
+    }
+    try {
+      const hits = await api("search?" + new URLSearchParams({ q: text, tag }));
+      if (mine !== seq) return;
+      const rank = (n) => { const t = n.title.toLowerCase(); return n.path === LOG ? 9 : !low ? 0 : t === low ? 0 : t.startsWith(low) ? 1 : t.includes(low) ? 2 : 3; };
+      const terms = low.split(/\s+/).filter((t) => t && !/^(#|tag:)/.test(t));
+      hits.sort((a, b) => rank(a) - rank(b) || b.score - a.score);
+      say.textContent = plural(hits.length, "result");
+      out.innerHTML = hits.length ? `<ul class="rows">${hits.map((n) => { const s = snippet(n); return `<li><a class="row" href="${esc(noteHref(n.path))}"><b>${lit(nice(n.title), terms)}</b><span>${esc(folderOf(n.path) || "Top level")}</span>${s ? `<span class="snip">${lit(s, terms)}</span>` : ""}</a></li>`; }).join("")}</ul>`
+        : emptyState("No matches", `Nothing ${tag ? `tagged #${esc(tag)} ` : ""}${text ? `contains “${esc(text)}”` : "here"}.`, (text ? `<button class="btn" data-create="${esc(text)}">Create “${esc(text.slice(0, 40))}”</button>` : "") + (tag ? '<button class="btn" data-clear>Clear tag</button>' : ""), true);
+    } catch (err) {
+      if (mine !== seq) return;
+      const [t, d] = explain(err);
+      out.innerHTML = `<div role="alert">${emptyState(esc(t), esc(d), '<button class="btn" data-again>Try again</button>', true)}</div>`;
+    }
+  }
+  const draw = () => {
+    const top = [...tags].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)), list = all ? top : top.slice(0, 8);
+    if (tag && !list.some((t) => t.tag === tag)) list.unshift(top.find((t) => t.tag === tag) || { tag, count: "" });
+    chips.classList.toggle("all", all);
+    chips.innerHTML = list.map((t) => `<button aria-pressed="${t.tag === tag}" data-pick="${esc(t.tag)}">#${esc(t.tag)}<small>${t.count}</small></button>`).join("") + (top.length > 8 ? `<button data-all>${all ? "Fewer" : `All ${top.length} tags`}</button>` : "");
+  };
+  box.oninput = () => { clearTimeout(timer); timer = setTimeout(run, 120); };
+  node.addEventListener("click", (e) => {
+    const pick = e.target.closest("[data-pick]");
+    if (pick) { tag = tag === pick.dataset.pick ? "" : pick.dataset.pick; draw(); run(); }
+    if (e.target.closest("[data-all]")) { all = !all; draw(); }
+    if (e.target.closest("[data-clear]")) { tag = ""; draw(); run(); }
+    if (e.target.closest("[data-again]")) run();
+  });
+  node.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const list = [box, ...$$(".row", node)], at = list.indexOf(document.activeElement);
+    if (at < 0) return;
+    e.preventDefault(); list[Math.max(0, Math.min(list.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))].focus();
+  });
+  draw();
+  api("tags").then((t) => { tags = t; draw(); }, () => {});
+  await run();
+  return { node, title: "Search", ready: () => { if (!tag && !q) box.focus({ preventScroll: true }); } };
+}
+
+/* ---------- Changes ---------- */
+const VERBS = { create: "Created", edit: "Edited", append: "Added to", move: "Moved", attach: "Attached", undo: "Undid", "external-edit": "Edited outside the app" };
+function readCommit(subject) {
+  const undone = subject.match(/^Revert "(.*)"$/s), m = (undone ? undone[1] : subject).match(/^\[[^\]]+\] ([\w-]+)(?: (?!— )(.+?))?(?: — (.+))?$/s);
+  if (!m || !VERBS[m[1]]) return { text: esc(subject), note: "" };
+  const path = m[2] || "", name = /\.md$/i.test(path) ? noteTitle(path) : path, exists = notes?.some((n) => n.path === path);
+  const verb = undone ? "Undid: " + VERBS[m[1]].toLowerCase() : VERBS[m[1]];
+  const moved = m[1] === "move" && m[3]?.match(/^Moved (.+?) -> .+?(?:, updated links in (\d+) note\(s\))?$/);
+  if (moved) m[3] = `Was ${moved[1]}` + (moved[2] ? `, links updated in ${plural(Number(moved[2]), "note")}` : "");
+  return { text: `${verb} ${exists ? `<a href="${esc(noteHref(path))}">${esc(name)}</a>` : `<b>${esc(name)}</b>`}`, note: /^(Appended content|Created daily note)$/.test(m[3] || "") ? "" : m[3] || "" };
+}
+async function viewChanges(r) {
+  const limit = r.limit || 40;
+  const [list] = await Promise.all([api("changes?limit=" + limit), notes || loadNotes().catch(() => {})]);
+  const groups = new Map();
+  for (const c of list) { const d = etDate(new Date(c.isoDate)); if (!groups.has(d)) groups.set(d, []); groups.get(d).push(c); }
+  const time = dayFmt({ hour: "numeric", minute: "2-digit" });
+  const node = el(`<header class="head"><div><h1>Changes</h1><p>Every edit, yours or an agent’s</p></div></header>
+    ${list.length ? [...groups].map(([d, rows]) => `<h2 class="letter">${dayName(d)}</h2><ul class="rows">${rows.map((c) => { const { text, note } = readCommit(c.subject); return `<li class="change"><div><p>${text}</p>${note ? `<p class="meta">${esc(note)}</p>` : ""}<p class="meta">${esc(c.author.replace(/ \(Agent\)$/, ""))}${c.isAgent ? ", agent" : ""} · ${time.format(new Date(c.isoDate))} · <code>${esc(c.shortHash)}</code></p></div><button class="btn bare" data-undo="${esc(c.shortHash)}" aria-label="Undo ${esc(c.shortHash)}">Undo</button></li>`; }).join("")}</ul>`).join("") + (list.length === 40 ? '<button class="textlink" data-older>Show older</button>' : "")
+      : emptyState("No changes yet", "Edits show up here as soon as a note is saved.")}
+    ${notes?.some((n) => n.path === "changes.md") ? `<p style="margin-top:24px"><a class="textlink" href="${noteHref("changes.md")}">Open the full log note${icon("chev")}</a></p>` : ""}`);
+  node.addEventListener("click", async (e) => {
+    if (e.target.closest("[data-older]")) { r.limit = 100; const y = scrollY; const more = await viewChanges(r); node.replaceWith(more.node); scrollTo(0, y); return; }
+    const hash = e.target.closest("[data-undo]")?.dataset.undo;
+    if (!hash) return;
+    const c = list.find((x) => x.shortHash === hash), { text } = readCommit(c.subject);
+    if (await ask("Undo this change?", `${text.replace(/<\/?a[^>]*>/g, "")}, by ${esc(c.author.replace(/ \(Agent\)$/, ""))}. Later edits stay, and the undo itself is listed so you can reverse it.`, [["", "Cancel", "bare"], ["yes", "Undo change", "primary"]]) !== "yes") return;
+    try { await api(`changes/${enc(hash)}/undo`, "POST"); notes = null; toast("Change undone"); if (node.isConnected) route(); }
+    catch (err) { fail(err.status >= 400 && err.status < 500 ? new ApiError("Couldn’t undo this one. A later edit touches the same lines.", 409) : err); }
+  });
+  return { node, title: "Changes" };
+}
+
+/* ---------- Graph: drawn by /assets/graph3d-ui.js ---------- */
+function viewGraph(r) {
+  return BrainGraph.view(r, { api, go, noteHref, createNote, store, esc, icon, plural, nice, baseName, toast, el, emptyState, calm, log: LOG });
+}
+
+/* ---------- Meetings: a separate module, fetched the first time it is opened ---------- */
+async function viewMeetings(r) {
+  return (await import("/assets/recorder-ui.js")).viewMeetings(r, {
+    $, $$, el, esc, icon, api, ApiError, explain, toast, fail, go, ask, dialog, formDialog, emptyState, plural, store, renderMd, noteHref, findNote, loadNotes, nice, etDate,
+  });
+}
+
+/* ---------- keys and start ---------- */
+// Keep sheets above the on-screen keyboard, which iOS draws over the page.
+window.visualViewport?.addEventListener("resize", () => {
+  const gap = innerHeight - visualViewport.height - visualViewport.offsetTop;
+  dialog.style.bottom = gap > 80 && innerWidth < 760 ? gap + "px" : "";
+});
+$(".rail kbd").textContent = /Mac|iP/.test(navigator.platform) ? "⌘K" : "Ctrl K";
+addEventListener("keydown", (e) => {
+  const mod = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
+  if (dialog.open) return;
+  if ((mod && key === "k") || (key === "/" && !mod && !e.target.closest("input, textarea, select"))) { e.preventDefault(); go("#/search"); }
+  else if (mod && key === "s" && editing) { e.preventDefault(); editing.save(); }
+  else if (mod && key === "e" && editing) { e.preventDefault(); editing.toggle(); }
+});
+if (!location.hash) history.replaceState(null, "", "#/today");
+window.__Brain = {
+  api, el, esc, icon, plural, baseName, folderOf, noteHref, noteTitle, loadNotes, findNote, nice, ago,
+  utcDay, etDate, isDay, inline, plainText, renderMd, emptyState, skeleton, ask, formDialog, toast, fail,
+  go, enc, encPath, views, registerView(name, fn) { views[name] = fn; },
+  getNotes: () => notes, setEditing(e) { editing = e; }, getCurrent: () => current,
+};
+window.__BrainHooks = {};
+if (document.readyState === "loading") addEventListener("DOMContentLoaded", () => route());
+else route();
+window.BrainApp = {
+  api, enc, encPath, esc, icon, plural, nice, noteTitle, noteHref, ago, emptyState, toast, fail, ask, el,
+  reloadNotes: () => { notes = null; return loadNotes().catch(() => {}); },
+  refresh: () => route(),
+};
+route();
+</script>
+<script src="/assets/outliner-ui.js"></script>
+</body>
+</html>
